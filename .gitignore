@@ -1,0 +1,12 @@
+keys/
+android/keystore/
+android/work/
+desktop/node_modules/
+desktop/release-out/
+packages/*.idsig
+.wine*
+.DS_Store
+.cache/
+*.jks
+password.txt
+packages/

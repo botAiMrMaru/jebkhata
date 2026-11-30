@@ -1,0 +1,61 @@
+{
+  "name": "jebkhata",
+  "productName": "Jebkhata",
+  "version": "1.0.0",
+  "description": "Private pocket ledger for personal expenses, loans and EMIs. Data stays on this computer.",
+  "main": "main.js",
+  "author": "Jebkhata",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "in.sohit.jebkhata",
+    "productName": "Jebkhata",
+    "copyright": "Jebkhata",
+    "directories": {
+      "output": "release-out"
+    },
+    "files": [
+      "main.js",
+      "icon.png",
+      "icon.ico",
+      { "from": "../site", "to": "site" }
+    ],
+    "asar": true,
+    "electronLanguages": ["en-US", "en-GB", "hi"],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "signAndEditExecutable": false,
+      "publisherName": "Jebkhata"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Jebkhata",
+      "uninstallDisplayName": "Jebkhata",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
+      "runAfterFinish": true,
+      "artifactName": "Jebkhata-Setup.exe",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "Jebkhata-Portable.exe"
+    }
+  }
+}

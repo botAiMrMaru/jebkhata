@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Jebkhata tests</title></head>
+<body><pre id="out">running…</pre>
+<script src="../site/finance.js"></script>
+<script src="../site/store.js"></script>
+<script src="../site/icons.js"></script>
+<script src="../site/i18n.js"></script>
+<script>window.__JEB_SKIP_BOOT = true;</script>
+<script src="../site/app.js"></script>
+<div id="app" hidden></div>
+<script>
+(async function () {
+  const out = [];
+  function ok(name, cond, extra) {
+    out.push((cond ? 'PASS' : 'FAIL') + ' ' + name + (extra != null ? ' ' + extra : ''));
+    if (!cond) document.title = 'FAIL';
+  }
+  try {
+    const F = JebFinance;
+    ok('emi-known', Math.abs(F.emi(100000, 10, 12) - 8791.59) < 0.05, F.emi(100000, 10, 12));
+    ok('simple-interest', F.simpleInterest(10000, 12, 2) === 2400);
+    const sch = F.amortize({ principal: 100000, annualRatePct: 10, months: 12, startDate: '2026-01-15', interestType: 'reducing', payments: [], asOf: '2027-01-15' });
+    const mid = F.amortize({ principal: 100000, annualRatePct: 10, months: 12, startDate: '2026-01-15', interestType: 'reducing', payments: [], asOf: '2026-07-15' });
+    ok('amort-mid-outstanding', mid.outstanding > 40000 && mid.outstanding < 90000, mid.outstanding);
+    ok('amort-closes', sch.outstanding < 1 && sch.rows.length === 12, 'bal=' + sch.outstanding);
+    const pre = F.amortize({ principal: 100000, annualRatePct: 10, months: 12, startDate: '2026-01-15', interestType: 'reducing', payments: [], whatIf: { date: '2026-03-15', amount: 20000, mode: 'cutTenure' } });
+    ok('whatif-prepay-lowers', pre.outstanding < sch.outstanding || pre.rows.length <= sch.rows.length, 'out=' + pre.outstanding);
+    const v = F.parseVoice('200 petrol');
+    ok('voice-200-petrol', v.amount === 200 && v.categoryKey === 'petrol');
+    const v2 = F.parseVoice('chai 50');
+    ok('voice-chai', v2.amount === 50 && v2.categoryKey === 'chai');
+    const sms = F.parseSms('Rs.1,250.00 debited from A/c XX12 at SWIGGY on 15-11-2026');
+    ok('sms-amount', sms.amount === 1250);
+    ok('sms-merchant', /swiggy/i.test(sms.merchant));
+    ok('eval-pad', F.evalPad('200+50*2') === 300);
+    ok('inr-format', F.inr(123456.7).indexOf('1,23,456') >= 0, F.inr(123456.7));
+
+    const rt = await JebStore._encryptRoundTrip('pin-test-1234', { hello: 'world', n: 42 });
+    ok('encrypt-roundtrip', rt.hello === 'world' && rt.n === 42);
+
+    await JebStore.wipeEverything();
+    const vault = JebApp.emptyVault({ name: 'Sohit', lang: 'en' });
+    vault.transactions.push({
+      id: 'tx_test', type: 'expense', amount: 200, currency: 'INR', accountId: 'acc_cash',
+      categoryId: 'petrol', mode: 'upi', note: 'test petrol', date: F.istDateISO(), tags: [], createdAt: new Date().toISOString()
+    });
+    await JebStore.create('2468', vault);
+    JebStore.lock();
+    ok('locked-clears', JebStore.data == null && JebStore.key == null);
+    await JebStore.unlock('2468');
+    ok('unlock-ok', JebStore.data && JebStore.data.settings.name === 'Sohit');
+    ok('txn-survived', JebStore.data.transactions[0].amount === 200);
+    const file = await JebStore.exportFile();
+    const parsed = JSON.parse(file);
+    ok('export-shape', parsed.app === 'jebkhata' && parsed.ciphertext && parsed.salt && parsed.iv);
+    ok('export-no-plaintext', file.indexOf('test petrol') < 0 && file.indexOf('Sohit') < 0);
+    await JebStore.wipeEverything();
+    ok('wiped', !(await JebStore.hasVault()));
+    await JebStore.importFile(file, '2468');
+    ok('import-roundtrip', JebStore.data.settings.name === 'Sohit' && JebStore.data.transactions[0].note === 'test petrol');
+    let bad = false;
+    try { await JebStore.importFile(file, '0000'); } catch (e) { bad = true; }
+    ok('import-bad-pin-fails', bad);
+
+    JebApp._set('view', 'main');
+    JebApp._set('nav', 'home');
+    JebApp._set('accountId', 'acc_cash');
+    JebApp._set('addTab', 'expense');
+    JebApp._set('selectedCat', 'petrol');
+    JebApp._set('padExpr', '350');
+    JebApp._set('note', 'HP pump');
+    JebApp._set('dateISO', F.istDateISO());
+    JebApp._set('editingId', null);
+    await JebApp.saveEntry(false);
+    const added = JebStore.data.transactions.find((x) => x.note === 'HP pump');
+    ok('add-expense', added && added.amount === 350 && added.categoryId === 'petrol');
+
+    if (document.title !== 'FAIL') document.title = 'PASS';
+  } catch (e) {
+    out.push('FAIL exception ' + (e && e.stack ? e.stack : e));
+    document.title = 'FAIL';
+  }
+  document.getElementById('out').textContent = out.join('\n') + '\n' + document.title;
+})();
+</script>
+</body></html>

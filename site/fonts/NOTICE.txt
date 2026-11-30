@@ -1,0 +1,2 @@
+Nunito, Sora and Hind are SIL Open Font License fonts bundled so Jebkhata works offline.
+They are not trademarks of this app. See the SIL Open Font License 1.1.
