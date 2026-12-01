@@ -86,6 +86,7 @@
     ITERATIONS,
     key: null,
     data: null,
+    decoyMode: false,
     hasVault: async function () {
       const m = await idbGet('meta', 'kdf');
       return !!m;
@@ -93,6 +94,7 @@
     _wipeMem: function () {
       this.key = null;
       this.data = null;
+      this.decoyMode = false;
     },
     create: async function (secret, initialData) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -104,31 +106,60 @@
       await idbSet('vault', 'main', vault);
       this.key = key;
       this.data = initialData;
+      this.decoyMode = false;
       return true;
     },
     unlock: async function (secret) {
+      this.decoyMode = false;
       const kdf = await idbGet('meta', 'kdf');
       if (!kdf) throw new Error('none');
       const salt = unb64(kdf.salt);
       const key = await deriveKey(secret, salt, kdf.iterations || ITERATIONS);
       const ver = await idbGet('meta', 'verifier');
+      let mainOk = false;
       try {
         const check = await decryptRaw(key, ver);
-        if (!check || check.ok !== 'jebkhata') throw new Error('bad');
-      } catch (e) {
-        throw new Error('bad-pin');
+        if (check && check.ok === 'jebkhata') mainOk = true;
+      } catch (e) { mainOk = false; }
+      if (mainOk) {
+        const pack = await idbGet('vault', 'main');
+        this.data = await decryptRaw(key, pack);
+        this.key = key;
+        this.decoyMode = false;
+        return this.data;
       }
-      const pack = await idbGet('vault', 'main');
-      this.data = await decryptRaw(key, pack);
-      this.key = key;
+      /* Try the optional panic PIN — a separate empty vault. Never writes to main. */
+      const dk = await idbGet('meta', 'decoyKdf');
+      const dv = await idbGet('meta', 'decoyVerifier');
+      if (!dk || !dv) throw new Error('bad-pin');
+      const dkey = await deriveKey(secret, unb64(dk.salt), dk.iterations || ITERATIONS);
+      try {
+        const check = await decryptRaw(dkey, dv);
+        if (!check || check.ok !== 'jebkhata-decoy') throw new Error('bad-pin');
+      } catch (e) { throw new Error('bad-pin'); }
+      const pack = await idbGet('vault', 'decoy');
+      this.data = await decryptRaw(dkey, pack);
+      this.key = dkey;
+      this.decoyMode = true;
       return this.data;
+    },
+    createDecoy: async function (secret, initialData) {
+      if (this.decoyMode) throw new Error('decoy');
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(secret, salt, ITERATIONS);
+      const verifier = await encryptRaw(key, { ok: 'jebkhata-decoy', at: Date.now() });
+      const vault = await encryptRaw(key, initialData);
+      await idbSet('meta', 'decoyKdf', { v: 1, kdf: 'PBKDF2-SHA-256', iterations: ITERATIONS, salt: b64(salt) });
+      await idbSet('meta', 'decoyVerifier', verifier);
+      await idbSet('vault', 'decoy', vault);
+      return true;
     },
     save: async function () {
       if (!this.key || !this.data) throw new Error('locked');
       this.data.meta = this.data.meta || {};
       this.data.meta.updated = new Date().toISOString();
       const vault = await encryptRaw(this.key, this.data);
-      await idbSet('vault', 'main', vault);
+      await idbSet('vault', this.decoyMode ? 'decoy' : 'main', vault);
     },
     lock: function () {
       this._wipeMem();

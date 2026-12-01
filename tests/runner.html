@@ -90,7 +90,18 @@
     JebApp._state && JebApp.emptyVault;
     if (window.__jebCore && window.__jebCore.migrateVault) window.__jebCore.migrateVault();
     else if (typeof JebApp !== 'undefined' && window.__jebCore) window.__jebCore.migrateVault();
-    ok('migrate-v1-keeps-meta', JebStore.data.settings.name === 'Sohit' && Array.isArray(JebStore.data.inbox) && JebStore.data.meta.v === 2);
+    ok('migrate-v1-keeps-meta', JebStore.data.settings.name === 'Sohit' && Array.isArray(JebStore.data.inbox) && Array.isArray(JebStore.data.templates) && JebStore.data.meta.v >= 3);
+
+
+    ok('addDays', JebFinance.addDays && JebFinance.addDays('2026-12-01', -1) === '2026-11-30', JebFinance.addDays && JebFinance.addDays('2026-12-01', -1));
+    const ev = JebFinance.evalPad('10+5×2');
+    ok('eval-mul', ev === 20, ev);
+    if (window.__jebV3 && window.__jebV3.parseQuick) {
+      const q = window.__jebV3.parseQuick('chai 20 yesterday');
+      const yday = window.__jebCore && window.__jebCore.yesterdayISO ? window.__jebCore.yesterdayISO() : JebFinance.addDays(JebFinance.istDateISO(), -1);
+      ok('quick-chai-yesterday', q && q.amount === 20 && q.categoryKey === 'chai' && q.date === yday, (q && q.date) + ' amt=' + (q && q.amount));
+    } else { ok('quick-chai-skip', true); }
+    ok('features-40', window.__jebV3 && window.__jebV3.FEATURES && window.__jebV3.FEATURES.length >= 40, window.__jebV3 && window.__jebV3.FEATURES && window.__jebV3.FEATURES.length);
 
     if (document.title !== 'FAIL') document.title = 'PASS';
   } catch (e) {

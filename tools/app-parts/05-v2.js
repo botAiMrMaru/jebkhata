@@ -34,7 +34,8 @@
       shareReport: 'Share this month', stmtCols: 'Columns found',
       gmailClientId: 'Google client ID (optional, stays on this device)',
       saveClient: 'Save', connectGmail: 'Connect Gmail (read-only)',
-      gmailNotReady: 'Gmail inside the app is ready, but it still needs that one-time Google client ID.'
+      gmailNotReady: 'Gmail inside the app is ready, but it still needs that one-time Google client ID.',
+      firstTap: 'Tap + to add your first expense'
     },
     hi: {
       attention: 'ध्यान दें', confirmAll: 'सब जोड़ें', later: 'बाद में',
@@ -60,7 +61,8 @@
       shareReport: 'यह महीना साझा करें', stmtCols: 'कॉलम मिले',
       gmailClientId: 'गूगल क्लाइंट आईडी (वैकल्पिक, इसी डिवाइस पर)',
       saveClient: 'सेव', connectGmail: 'जीमेल जोड़ें (केवल पढ़ना)',
-      gmailNotReady: 'ऐप में जीमेल तैयार है, पर उस एक बार के गूगल क्लाइंट आईडी की ज़रूरत है।'
+      gmailNotReady: 'ऐप में जीमेल तैयार है, पर उस एक बार के गूगल क्लाइंट आईडी की ज़रूरत है।',
+      firstTap: 'पहला खर्च जोड़ने के लिए + दबाएँ'
     }
   };
   const t = (k) => (V2T[C.lang] && V2T[C.lang][k]) || V2T.en[k] || baseT(k);
@@ -291,11 +293,56 @@
     const suggHtml = sugg.length ? ('<div class="section-h"><h3>' + t('oneTap') + '</h3></div><div class="quickrow">' +
       sugg.map((s) => '<button class="qtile sug" data-act="one-tap" data-cat="' + s.categoryId + '" data-n="' + s.amount + '"><span class="c">' + Ico.iconHtml(s.categoryId) + '</span>' + esc(catName(s.categoryId)) + ' · ' + F.inr(s.amount) + '</button>').join('') +
       '</div>') : '';
+
+    const mk = C.browseMonth || F.istDateISO().slice(0, 7);
+    const monthTot = C.monthTotals(mk);
+    const [yy, mm] = mk.split('-').map(Number);
+    const monthTitle = F.monthName(mm, C.lang) + ' ' + yy;
+    const monthBar = '<div class="month-bar"><div class="navs"><button class="when-arr" data-act="month-shift" data-n="-1">‹</button><h3>' + esc(monthTitle) + '</h3><button class="when-arr" data-act="month-shift" data-n="1">›</button></div>' +
+      '<div class="home-tools"><button class="tog' + (C.homeView === 'list' ? ' on' : '') + '" data-act="home-view" data-v="list">☰</button>' +
+      '<button class="tog' + (C.homeView === 'cal' ? ' on' : '') + '" data-act="home-view" data-v="cal">▦</button>' +
+      '<button class="tog" data-act="home-filter-sheet">Filter</button></div></div>' +
+      '<div class="month-totals"><div class="pill good"><span>' + baseT('income') + '</span><b>' + F.inr(monthTot.income) + '</b></div>' +
+      '<div class="pill bad"><span>' + baseT('spent') + '</span><b>' + F.inr(monthTot.spent) + '</b></div>' +
+      '<div class="pill"><span>' + t('leftover') + '</span><b>' + F.inr(monthTot.left) + '</b></div></div>';
+    const hf = C.homeFilter || 'all';
+    let monthTx = (C.D().transactions || []).filter((x) => (x.date || '').slice(0, 7) === mk);
+    if (hf === 'expense' || hf === 'income' || hf === 'transfer') monthTx = monthTx.filter((x) => x.type === hf);
+    monthTx.sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
+    const calHtml = (function () {
+      const dim = F.daysBetween(mk + '-01', F.addMonths(mk + '-01', 1));
+      const first = new Date(Date.UTC(yy, mm - 1, 1));
+      const startDow = (first.getUTCDay() + 6) % 7; /* Mon=0 */
+      const byDay = {};
+      monthTx.forEach((x) => {
+        const d = (x.date || '').slice(8, 10);
+        if (!byDay[d]) byDay[d] = { spent: 0, income: 0 };
+        if (x.type === 'expense') byDay[d].spent += Number(x.amount) || 0;
+        if (x.type === 'income') byDay[d].income += Number(x.amount) || 0;
+      });
+      const dows = (C.lang === 'hi' ? ['सो','मं','बु','गु','शु','शनि','रवि'] : ['Mo','Tu','We','Th','Fr','Sa','Su']);
+      let cells = dows.map((d) => '<div class="dow">' + d + '</div>').join('');
+      for (let i = 0; i < startDow; i++) cells += '<div class="day muted"></div>';
+      const today = F.istDateISO();
+      for (let d = 1; d <= dim; d++) {
+        const iso = mk + '-' + String(d).padStart(2, '0');
+        const rec = byDay[String(d).padStart(2, '0')] || byDay[String(d)] || { spent: 0, income: 0 };
+        const amt = rec.spent || rec.income;
+        const cls = rec.income > rec.spent ? 'in' : '';
+        cells += '<button class="day ' + cls + (iso === today ? ' on' : '') + '" data-act="cal-day" data-v="' + iso + '">' + d + (amt ? '<b>' + F.inr(amt, false).replace(/\.00$/, '') + '</b>' : '') + '</button>';
+      }
+      return '<div class="cal-grid">' + cells + '</div>';
+    })();
+    const listBlock = C.searchQ ? filterTx(C.searchQ).slice(0, 30).map(window.__jebUI.txnRow).join('') :
+      (C.homeView === 'cal' ? calHtml + monthTx.map(window.__jebUI.txnRow).join('') :
+        (monthTx.length ? monthTx.slice(0, 30).map(window.__jebUI.txnRow).join('') : '<div class="empty home-empty">' + Ico.mascotHtml('think') + '<p>' + baseT('nothingYet') + '</p><p class="empty-cta">' + t('firstTap') + '</p></div>'));
+
     return '<div class="page">' +
       '<div class="hello tight"><div><h1>' + esc(C.greetLine()) + '</h1><p>' + esc(F.istNowLabel()) + (demo ? ' · <span class="badge">' + baseT('demoBadge') + '</span>' : '') + '</p></div>' +
       '<div class="hello-actions"><button class="lockish" data-act="open" data-sub="inbox" title="' + t('inboxTitle') + '">' + Ico.iconHtml('sms') + (pendingInbox().length ? '<i class="dot">' + pendingInbox().length + '</i>' : '') + '</button>' +
       '<button class="lockish" data-act="lock">' + Ico.iconHtml('lock') + '</button></div></div>' +
       '<input class="search" id="search-in" placeholder="' + t('searchHome') + '" value="' + esc(C.searchQ || '') + '">' +
+      monthBar +
       attHtml +
       '<div class="summary slim"><div class="seg tight">' + segs + '</div>' +
       '<div class="k">' + t('insights') + '</div>' +
@@ -309,8 +356,7 @@
       (last ? '<button class="qtile repeat" data-act="repeat-last">↺ ' + baseT('repeatLast') + '</button>' : '') +
       '<button class="qtile" data-act="voice-home">' + Ico.iconHtml('voice') + ' ' + baseT('speak') + '</button></div>' +
       '<div class="section-h"><h3>' + baseT('recent') + '</h3><button data-act="nav" data-v="reports">' + baseT('seeAll') + '</button></div>' +
-      (C.searchQ ? filterTx(C.searchQ).slice(0, 20).map(window.__jebUI.txnRow).join('') :
-        (recent.length ? recent.map(window.__jebUI.txnRow).join('') : '<div class="empty">' + Ico.mascotHtml('think') + '<p>' + baseT('nothingYet') + '</p></div>')) +
+      listBlock +
       '</div>';
   }
   function filterTx(q) {
@@ -480,6 +526,20 @@
   function handle(act, btn) {
     const id = btn && btn.getAttribute('data-id');
     if (act === 'insight-period') { C.insightPeriod = btn.getAttribute('data-v'); window.JebApp.render(); return; }
+    if (act === 'month-shift') {
+      const n = parseInt(btn.getAttribute('data-n'), 10) || 0;
+      const cur = (C.browseMonth || F.istDateISO().slice(0, 7)) + '-01';
+      C.browseMonth = F.addMonths(cur, n).slice(0, 7);
+      window.JebApp.render(); return;
+    }
+    if (act === 'home-view') { C.homeView = btn.getAttribute('data-v') || 'list'; window.JebApp.render(); return; }
+    if (act === 'cal-day') { C.searchQ = btn.getAttribute('data-v') || ''; window.JebApp.render(); return; }
+    if (act === 'home-filter-sheet') {
+      C.sheet = { html: '<h3>Filter</h3><div class="lang-row">' +
+        ['all','expense','income','transfer'].map((f) => '<button class="chip-lg' + ((C.homeFilter||'all')===f?' on':'') + '" data-act="home-filter" data-v="' + f + '">' + f + '</button>').join('') + '</div>' };
+      window.JebApp.render(); return;
+    }
+    if (act === 'home-filter') { C.homeFilter = btn.getAttribute('data-v') || 'all'; C.sheet = null; window.JebApp.render(); return; }
     if (act === 'one-tap') {
       saveQuick(btn.getAttribute('data-cat'), parseFloat(btn.getAttribute('data-n')), '');
       return;

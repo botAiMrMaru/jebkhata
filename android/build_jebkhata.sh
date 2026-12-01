@@ -73,9 +73,9 @@ print('lite manifest: no SMS permission')
 PY
     MANIFEST="$W/AndroidManifest.xml"
     # keep UA in step with version
-    sed -i "s/JebkhataApp\\/2.0.0/JebkhataApp\\/2.0.1/" "$W/jsrc/in/sohit/jebkhata/MainActivity.java" || true
+    sed -i "s/JebkhataApp\\/2.0.0/JebkhataApp\\/3.0.0/" "$W/jsrc/in/sohit/jebkhata/MainActivity.java" || true
   else
-    sed -i "s/JebkhataApp\\/2.0.0/JebkhataApp\\/2.0.1-sms/" "$W/jsrc/in/sohit/jebkhata/MainActivity.java" || true
+    sed -i "s/JebkhataApp\\/2.0.0/JebkhataApp\\/3.0.0-sms/" "$W/jsrc/in/sohit/jebkhata/MainActivity.java" || true
   fi
 
   "$BT/aapt2" compile --dir "$A/res" -o "$W/res.zip"
@@ -112,13 +112,13 @@ PY
 VARIANT=${VARIANT:-all}
 if [ "$VARIANT" = "lite" ] || [ "$VARIANT" = "all" ]; then
   LITE_OUT=$ROOT/packages/JEBKHATA-LITE.apk
-  build_one lite "${LITE_VERSION_CODE:-3}" "${LITE_VERSION_NAME:-2.0.1}" "$LITE_OUT"
+  build_one lite "${LITE_VERSION_CODE:-5}" "${LITE_VERSION_NAME:-3.0.0}" "$LITE_OUT"
   cp -f "$LITE_OUT" "$ROOT/packages/JEBKHATA.apk"
-  cp -f "$LITE_OUT" "$ROOT/packages/JEBKHATA-2.0.1.apk"
+  cp -f "$LITE_OUT" "$ROOT/packages/JEBKHATA-3.0.0.apk"
   echo "lite copied to JEBKHATA.apk"
 fi
 if [ "$VARIANT" = "sms" ] || [ "$VARIANT" = "all" ]; then
   SMS_OUT=$ROOT/packages/JEBKHATA-SMS.apk
-  build_one sms "${SMS_VERSION_CODE:-4}" "${SMS_VERSION_NAME:-2.0.1-sms}" "$SMS_OUT"
+  build_one sms "${SMS_VERSION_CODE:-6}" "${SMS_VERSION_NAME:-3.0.0-sms}" "$SMS_OUT"
   echo "sms written to JEBKHATA-SMS.apk"
 fi

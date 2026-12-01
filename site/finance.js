@@ -65,6 +65,11 @@
     return (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
   }
 
+  function addDays(iso, n) {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + (Number(n) || 0)));
+    return dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0');
+  }
   function addMonths(iso, n) {
     const [y, m, d] = iso.split('-').map(Number);
     const dt = new Date(Date.UTC(y, m - 1 + n, d));
@@ -361,7 +366,7 @@
 
   G.JebFinance = {
     TZ, round2, istParts, istDateISO, istNowLabel, monthName, monthShort, greeting,
-    inr, inrFull, usd, addMonths, daysBetween, yearsBetween,
+    inr, inrFull, usd, addDays, addMonths, daysBetween, yearsBetween,
     emi, simpleInterest, compoundAmount, amortize,
     detectCategoryKey, parseVoice, parseSms, parseAmountToken, evalPad, uid
   };

@@ -3,14 +3,19 @@ package in.sohit.jebkhata;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.hardware.biometrics.BiometricPrompt;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
@@ -147,18 +152,50 @@ public class MainActivity extends Activity {
     }
 
     private void applySystemInsets(final WebView view) {
-        view.setFitsSystemWindows(true);
+        /* Android 15+ draws edge-to-edge. Do not rely on fitsSystemWindows alone.
+           Push inset values into CSS so every screen clears the status bar and gesture nav. */
+        view.setFitsSystemWindows(false);
         if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(true);
-            view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-                @Override
-                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                    Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                    return WindowInsets.CONSUMED;
-                }
-            });
+            getWindow().setDecorFitsSystemWindows(false);
         }
+        final int minTop = Math.round(28f * getResources().getDisplayMetrics().density);
+        view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top, bottom, left, right;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
+                    Insets bars = insets.getInsets(types);
+                    top = bars.top; bottom = bars.bottom; left = bars.left; right = bars.right;
+                } else {
+                    top = insets.getSystemWindowInsetTop();
+                    bottom = insets.getSystemWindowInsetBottom();
+                    left = insets.getSystemWindowInsetLeft();
+                    right = insets.getSystemWindowInsetRight();
+                }
+                if (top < minTop) top = minTop;
+                pushInsetsToWeb(top, bottom, left, right);
+                return insets;
+            }
+        });
+        view.post(new Runnable() {
+            @Override public void run() { view.requestApplyInsets(); }
+        });
+    }
+
+    private void pushInsetsToWeb(final int top, final int bottom, final int left, final int right) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                String js = "(function(){var r=document.documentElement;"
+                    + "r.style.setProperty('--jeb-inset-top','" + top + "px');"
+                    + "r.style.setProperty('--jeb-inset-bottom','" + bottom + "px');"
+                    + "r.style.setProperty('--jeb-inset-left','" + left + "px');"
+                    + "r.style.setProperty('--jeb-inset-right','" + right + "px');"
+                    + "})()";
+                web.evaluateJavascript(js, null);
+            }
+        });
     }
 
     private final class JebNative {
@@ -189,6 +226,21 @@ public class MainActivity extends Activity {
                 @Override public void run() { beginSmsScan(days); }
             });
         }
+        @JavascriptInterface
+        public boolean canBiometric() {
+            if (Build.VERSION.SDK_INT < 28) return false;
+            try {
+                android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                return km != null && km.isDeviceSecure();
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public void startBiometric() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { beginBiometric(); }
+            });
+        }
+
     }
 
 
@@ -295,6 +347,46 @@ public class MainActivity extends Activity {
                 if (err != null) js = "window.__jebOnVoice&&window.__jebOnVoice(null," + JSONObject.quote(err) + ")";
                 else js = "window.__jebOnVoice&&window.__jebOnVoice(" + JSONObject.quote(text == null ? "" : text) + ",null)";
                 web.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+
+    private void beginBiometric() {
+        if (Build.VERSION.SDK_INT < 28) { deliverBiometric(false, "unavailable"); return; }
+        try {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            if (km == null || !km.isDeviceSecure()) { deliverBiometric(false, "unavailable"); return; }
+            final CancellationSignal cancel = new CancellationSignal();
+            BiometricPrompt prompt = new BiometricPrompt.Builder(this)
+                .setTitle("Jebkhata")
+                .setSubtitle("Unlock")
+                .setNegativeButton("PIN", getMainExecutor(), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        cancel.cancel();
+                        deliverBiometric(false, "cancel");
+                    }
+                })
+                .build();
+            prompt.authenticate(cancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    deliverBiometric(true, null);
+                }
+                @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                    deliverBiometric(false, "cancel");
+                }
+            });
+        } catch (Exception e) {
+            deliverBiometric(false, "error");
+        }
+    }
+
+    private void deliverBiometric(final boolean ok, final String err) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                String status = ok ? "ok" : (err == null ? "cancel" : err);
+                web.evaluateJavascript("window.__jebOnBio&&window.__jebOnBio(" + JSONObject.quote(status) + ")", null);
             }
         });
     }

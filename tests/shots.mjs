@@ -194,6 +194,33 @@ try {
   await goNav('mine');
   await shot('16-mine-v2.png');
 
+
+  // Extra viewports: small phone and foldable/tablet-ish
+  async function setSize(w, h) {
+    await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 700 });
+    await sleep(250);
+  }
+  await goNav('home');
+  await ev(`(async()=>{ document.querySelector('[data-act="close-add"]')?.click(); await new Promise(r=>setTimeout(r,100)); return 1; })()`);
+  for (const [w,h,tag] of [[360,780,'360'],[853,1024,'fold']]) {
+    await setSize(w,h);
+    await goNav('home');
+    await shot('17-home-' + tag + '.png');
+    await ev(`(async()=>{ document.querySelector('[data-act="open-add"]')?.click();
+      for(let i=0;i<25;i++){ if(document.querySelector('.add')) return 'add'; await new Promise(r=>setTimeout(r,80)); }
+      return 'no'; })()`);
+    await sleep(200);
+    await shot('18-add-' + tag + '.png');
+    await ev(`document.querySelector('[data-act="close-add"]')?.click(); Promise.resolve(1)`);
+    await sleep(150);
+  }
+  await setSize(390,844);
+  await ev(`(async()=>{ document.querySelector('[data-act="open-add"]')?.click();
+    for(let i=0;i<25;i++){ if(document.querySelector('.add')) return 'add'; await new Promise(r=>setTimeout(r,80)); }
+    return 'no'; })()`);
+  await sleep(200);
+  await shot('19-add-v3.png');
+
   console.log('SHOTS_OK');
 
   ws.close();

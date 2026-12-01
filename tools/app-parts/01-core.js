@@ -23,10 +23,15 @@
   let padExpr = '';
   let note = '';
   let photo = null;
+  let timeHM = (function(){ const p = F.istParts(new Date()); return p.hour + ':' + p.minute; })();
+  let browseMonth = F.istDateISO().slice(0, 7);
+  let homeView = 'list';
+  let homeFilter = 'all';
   let dateISO = F.istDateISO();
   let accountId = null;
   let toAccountId = null;
   let tag = '';
+  let personName = '';
   let mode = 'upi';
   let mascotMood = 'peek';
   let undo = null;
@@ -68,7 +73,7 @@
   function emptyVault(extra) {
     extra = extra || {};
     return {
-      meta: { created: new Date().toISOString(), updated: new Date().toISOString(), demo: !!extra.demo, v: 2 },
+      meta: { created: new Date().toISOString(), updated: new Date().toISOString(), demo: !!extra.demo, v: 3 },
       settings: {
         lang: extra.lang || 'en', theme: 'dark', name: extra.name || 'Sohit',
         lastAccountId: 'acc_cash', lastMode: 'upi', usdRate: 83,
@@ -78,7 +83,10 @@
       accounts: defaultAccounts(),
       customCats: [], transactions: [], budgets: [], bills: [], loans: [],
       cards: [], goals: [], investments: [], people: [], splits: [], tags: [], photos: {},
-      inbox: [], netWorthHistory: [], spendAlerts: []
+      inbox: [], netWorthHistory: [], spendAlerts: [],
+      templates: [], merchantRules: [], envelopes: [], badgesEarned: [],
+      challenges: [], trips: [], groups: [], warranties: [], docs: [],
+      moneyNotes: [], undoLog: [], fdRd: [], sips: [], metals: [], taxBuckets: []
     };
   }
 
@@ -126,14 +134,19 @@
     if (!d) return;
     d.meta = d.meta || {};
     d.settings = d.settings || {};
-    const lists = ['inbox', 'netWorthHistory', 'spendAlerts', 'transactions', 'budgets', 'bills', 'loans', 'cards', 'goals', 'investments', 'people', 'splits', 'tags'];
+    const lists = ['inbox', 'netWorthHistory', 'spendAlerts', 'transactions', 'budgets', 'bills', 'loans', 'cards', 'goals', 'investments', 'people', 'splits', 'tags', 'templates', 'merchantRules', 'envelopes', 'badgesEarned', 'challenges', 'trips', 'groups', 'warranties', 'docs', 'moneyNotes', 'undoLog', 'fdRd', 'sips', 'metals', 'taxBuckets'];
     lists.forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
     d.photos = d.photos || {};
     d.accounts = d.accounts || [];
     d.accounts.forEach((a) => { if (!a.last4) a.last4 = ''; if (!a.bankName) a.bankName = ''; });
     if (!d.settings.spendAlertDaily) d.settings.spendAlertDaily = 0;
     if (d.settings.notifyInbox == null) d.settings.notifyInbox = true;
-    if ((d.meta.v || 1) < 2) d.meta.v = 2;
+    if (d.settings.hideAmounts == null) d.settings.hideAmounts = false;
+    if (!d.settings.accent) d.settings.accent = 'yellow';
+    if (!d.settings.salaryDay) d.settings.salaryDay = 1;
+    if (!d.emergencyFund) d.emergencyFund = { target: 0 };
+    if (!d.creditScore) d.creditScore = { score: 0, asOf: '', notes: '' };
+    if ((d.meta.v || 1) < 3) d.meta.v = 3;
   }
 
   function monthKey(iso) { return (iso || F.istDateISO()).slice(0, 7); }
@@ -246,9 +259,14 @@
     get note() { return note; }, set note(v) { note = v; },
     get photo() { return photo; }, set photo(v) { photo = v; },
     get dateISO() { return dateISO; }, set dateISO(v) { dateISO = v; },
+    get timeHM() { return timeHM; }, set timeHM(v) { timeHM = v; },
+    get browseMonth() { return browseMonth; }, set browseMonth(v) { browseMonth = v; },
+    get homeView() { return homeView; }, set homeView(v) { homeView = v; },
+    get homeFilter() { return homeFilter; }, set homeFilter(v) { homeFilter = v; },
     get accountId() { return accountId; }, set accountId(v) { accountId = v; },
     get toAccountId() { return toAccountId; }, set toAccountId(v) { toAccountId = v; },
     get tag() { return tag; }, set tag(v) { tag = v; },
+    get personName() { return personName; }, set personName(v) { personName = v; },
     get mode() { return mode; }, set mode(v) { mode = v; },
     get mascotMood() { return mascotMood; }, set mascotMood(v) { mascotMood = v; },
     get undo() { return undo; }, set undo(v) { undo = v; },

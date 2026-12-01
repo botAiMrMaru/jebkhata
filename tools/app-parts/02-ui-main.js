@@ -17,12 +17,15 @@
       }).join('');
     }
     const keys = [
-      ['1', 'k1'], ['2', 'k2'], ['3', 'k3'], ['←', 'kb'],
-      ['4', 'k4'], ['5', 'k5'], ['6', 'k6'], ['+', 'kp op'], ['×', 'kx op'],
-      ['7', 'k7'], ['8', 'k8'], ['9', 'k9'], ['−', 'km op'], ['÷', 'kd op'],
-      ['.', 'kdot'], ['0', 'k0'], [C.dateLabel(), 'ktoday'], ['✓', 'kgo']
+      ['1', 'k1'], ['2', 'k2'], ['3', 'k3'], ['+', 'kp op'], ['copy', 'kcopy'],
+      ['4', 'k4'], ['5', 'k5'], ['6', 'k6'], ['−', 'km op'], ['÷', 'kd op'],
+      ['7', 'k7'], ['8', 'k8'], ['9', 'k9'], ['×', 'kx op'], ['+/−', 'kpm op'],
+      ['.', 'kdot'], ['0', 'k0'], ['←', 'kb'], ['✓', 'kgo']
     ];
-    return keys.map((k) => '<button class="' + k[1] + '" data-act="pad" data-k="' + esc(k[0]) + '">' + (k[0] === '✓' ? '<span style="font-size:26px">✓</span>' : esc(k[0])) + '</button>').join('');
+    return keys.map((k) => {
+      const label = k[0] === '✓' ? '<span style="font-size:26px">✓</span>' : (k[0] === 'copy' ? 'copy' : esc(k[0]));
+      return '<button class="' + k[1] + '" data-act="pad" data-k="' + esc(k[0]) + '">' + label + '</button>';
+    }).join('');
   }
 
   function renderSetup() {
@@ -142,14 +145,48 @@
     return set.slice(0, 6);
   }
 
+  function fmtTime(hm) {
+    hm = hm || C.timeHM || '12:00';
+    return hm;
+  }
+  function shiftTime(hm, minutes) {
+    const p = String(hm || '00:00').split(':');
+    let h = parseInt(p[0], 10) || 0, m = parseInt(p[1], 10) || 0;
+    let tot = (h * 60 + m + minutes) % (24 * 60);
+    if (tot < 0) tot += 24 * 60;
+    return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
+  }
+  function fmtDateShort(iso) {
+    if (!iso) return '';
+    const p = iso.split('-').map(Number);
+    return p[2] + ' ' + F.monthShort(p[1], C.lang) + ' ' + p[0];
+  }
+  function entryChips() {
+    const accs = (C.D().accounts || []).slice();
+    const chips = accs.map((a) => ({
+      id: a.id, kind: 'account', type: a.type || 'bank',
+      name: (C.lang === 'hi' && a.nameHi) ? a.nameHi : a.name,
+      bal: C.accountBalance(a.id)
+    }));
+    const ud = C.udhaarTotals();
+    chips.push({ id: 'virt:udhaar_given', kind: 'udhaar', type: 'udhaar_given', name: C.lang === 'hi' ? 'उधार दिया' : 'Udhar given', bal: ud.given });
+    chips.push({ id: 'virt:udhaar_taken', kind: 'udhaar', type: 'udhaar_taken', name: C.lang === 'hi' ? 'उधार लिया' : 'Udhar taken', bal: ud.taken });
+    (C.D().loans || []).filter((ln) => !ln.sample || (C.D().meta && C.D().meta.demo)).forEach((ln) => {
+      const o = C.loanOutstanding(ln).outstanding;
+      const label = (ln.kind === 'given' ? (C.lang === 'hi' ? 'उधार · ' : 'Udhar · ') : (ln.kind === 'taken' ? (C.lang === 'hi' ? 'कर्ज · ' : 'Loan · ') : 'EMI · ')) + (ln.person || 'Loan');
+      chips.push({ id: 'loan:' + ln.id, kind: 'loan', type: ln.kind || 'bank', name: label, bal: o, loanId: ln.id });
+    });
+    return chips;
+  }
+  function isUdhaarAcc(id) { return id === 'virt:udhaar_given' || id === 'virt:udhaar_taken'; }
+  function isLoanAcc(id) { return String(id || '').indexOf('loan:') === 0; }
+
   function renderAdd() {
     const cats = Ico.CATEGORIES.filter((c) => {
       if (C.addTab === 'income') return c.kind === 'income';
       if (C.addTab === 'transfer') return false;
       return c.kind === 'expense';
     }).concat(C.D().customCats || []);
-    const acc = (C.D().accounts || []).find((a) => a.id === C.accountId);
-    const accLabel = acc ? (C.lang === 'hi' && acc.nameHi ? acc.nameHi : acc.name) : t('selectAccount');
     let pretty = C.padExpr || '0';
     if (C.padExpr && !/[+\-×÷*/]$/.test(C.padExpr)) {
       const n = F.evalPad(C.padExpr);
@@ -157,42 +194,66 @@
     }
     const fav = favAmounts(C.selectedCat);
     const favHtml = fav.length ? '<div class="favs">' + fav.map((n) => '<button data-act="fav" data-n="' + n + '">' + F.inr(n) + '</button>').join('') + '</div>' : '';
-    let grid = '';
+    const chips = entryChips();
+    const chipBtn = (c) => '<button class="acc-chip' + (C.accountId === c.id ? ' on' : '') + (c.kind !== 'account' ? ' ledger' : '') + '" data-act="set-acc-chip" data-id="' + esc(c.id) + '"><b>' + esc(c.name) + '</b><span>' + F.inr(c.bal) + '</span></button>';
+    const money = chips.filter((c) => c.kind === 'account');
+    const ledger = chips.filter((c) => c.kind !== 'account');
+    const chipRow = '<div class="acc-block">' +
+      '<div class="acc-chips">' + money.map(chipBtn).join('') +
+      '<button class="acc-chip chip-plus" data-act="add-acc-chip" title="+">+</button></div>' +
+      (ledger.length ? '<div class="acc-chips ledger-row">' + ledger.map(chipBtn).join('') + '</div>' : '') +
+      '</div>';
+
+    const people = (C.D().people || []).slice();
+    (C.D().loans || []).forEach((ln) => {
+      if (ln.person && people.indexOf(ln.person) < 0) people.push(ln.person);
+    });
+    const needPerson = isUdhaarAcc(C.accountId) || isLoanAcc(C.accountId);
+    const personRow = needPerson ? ('<div class="person-row">' +
+      people.map((p) => '<button class="acc-chip' + (C.personName === p ? ' on' : '') + '" data-act="set-person" data-name="' + esc(p) + '">' + esc(p) + '</button>').join('') +
+      '<button class="acc-chip chip-plus" data-act="add-person-chip">+ ' + (C.lang === 'hi' ? 'नाम' : 'Person') + '</button></div>') : '';
+
+    let mid = '';
     if (C.addTab === 'transfer') {
-      grid = '<div style="padding:8px">' + (C.D().accounts || []).map((a) =>
-        '<button class="account" data-act="set-from" data-id="' + a.id + '"><div class="c">' + Ico.iconHtml('accounts') + '</div><div><b>' + esc(a.name) + '</b><span>' + F.inr(C.accountBalance(a.id)) + '</span></div>' +
-        (C.accountId === a.id ? '<span class="badge">' + t('from') + '</span>' : '') + '</button>' +
-        '<button class="account" data-act="set-to" data-id="' + a.id + '"><div class="c">' + Ico.iconHtml('accounts') + '</div><div><b>' + esc(a.name) + '</b><span>' + F.inr(C.accountBalance(a.id)) + '</span></div>' +
-        (C.toAccountId === a.id ? '<span class="badge">' + t('to') + '</span>' : '') + '</button>'
-      ).join('') + '</div>';
+      const accs = C.D().accounts || [];
+      mid = '<div class="xfer-pair">' +
+        '<div><div class="muted">' + t('from') + '</div>' +
+        accs.map((a) => '<button class="acc-chip' + (C.accountId === a.id ? ' on' : '') + '" data-act="set-from" data-id="' + a.id + '"><b>' + esc(a.name) + '</b><span>' + F.inr(C.accountBalance(a.id)) + '</span></button>').join('') +
+        '</div><div><div class="muted">' + t('to') + '</div>' +
+        accs.map((a) => '<button class="acc-chip' + (C.toAccountId === a.id ? ' on' : '') + '" data-act="set-to" data-id="' + a.id + '"><b>' + esc(a.name) + '</b><span>' + F.inr(C.accountBalance(a.id)) + '</span></button>').join('') +
+        '</div></div>';
     } else {
-      grid = '<div class="cat-grid">' + cats.map((c) =>
-        '<button class="cat' + (C.selectedCat === c.id ? ' on' : '') + '" data-act="cat" data-id="' + c.id + '"><div class="c">' + Ico.iconHtml(c.icon || c.id) + '</div><span>' + esc(catName(c)) + '</span></button>'
-      ).join('') + '</div>';
+      mid = '<div class="cat-chips">' + cats.map((c) =>
+        '<button class="cat-chip' + (C.selectedCat === c.id ? ' on' : '') + '" data-act="cat" data-id="' + c.id + '"><span class="c">' + Ico.iconHtml(c.icon || c.id) + '</span>' + esc(catName(c)) + '</button>'
+      ).join('') +
+        '<button class="cat-chip chip-plus" data-act="add-custom-cat">+</button></div>';
     }
+
+    const title = C.editingId ? (C.lang === 'hi' ? 'लेनदेन बदलें' : 'Edit transaction') : (C.lang === 'hi' ? 'नया लेनदेन' : 'New transaction');
     return '<div class="add">' +
       '<div class="add-top"><button class="x" data-act="close-add">×</button>' +
-      '<button class="acct-chip' + (acc ? '' : ' need') + '" data-act="pick-account">' + esc(accLabel) + '</button></div>' +
+      '<h2 class="add-title">' + esc(title) + '</h2><span style="width:44px"></span></div>' +
       '<div class="tabs">' +
-      '<button class="' + (C.addTab === 'expense' ? 'on' : '') + '" data-act="add-tab" data-v="expense">' + t('expense') + '</button>' +
       '<button class="' + (C.addTab === 'income' ? 'on' : '') + '" data-act="add-tab" data-v="income">' + t('incomeTab') + '</button>' +
+      '<button class="' + (C.addTab === 'expense' ? 'on' : '') + '" data-act="add-tab" data-v="expense">' + t('expenseTab') + '</button>' +
       '<button class="' + (C.addTab === 'transfer' ? 'on' : '') + '" data-act="add-tab" data-v="transfer">' + t('transfer') + '</button></div>' +
-      '<div class="cat-scroll">' + grid + '</div>' +
-      '<div class="pad-wrap">' +
-      '<div class="chips-over">' +
-      '<button class="pill-btn" data-act="pick-account">' + esc(accLabel) + '</button>' +
-      '<button class="tag-btn" data-act="pick-tag">' + Ico.iconHtml('tags') + '</button>' +
-      (C.tag ? '<span class="pill-btn" style="background:var(--card);color:var(--ink)">' + esc(C.tag) + '</span>' : '') +
-      '</div>' +
-      Ico.mascotHtml(C.mascotMood, 'mascot-peek') +
-      '<div class="amt-row"><div class="tools">' +
-      '<button data-act="photo" title="' + t('photo') + '">' + Ico.iconHtml('camera') + '</button>' +
-      '<button data-act="voice-add" title="' + t('speak') + '">' + Ico.iconHtml('voice') + '</button></div>' +
-      '<input class="note-in" id="note-in" placeholder="' + t('addNote') + '" value="' + esc(C.note) + '">' +
-      '<div class="amt-box"><div class="n">' + pretty + '</div><div class="c">' + t('inr') + '</div></div></div>' +
+      '<div class="when-row">' +
+      '<button class="when-arr" data-act="date-shift" data-n="-1">‹</button>' +
+      '<button class="when-val" data-act="pick-date">' + esc(fmtDateShort(C.dateISO)) + '</button>' +
+      '<button class="when-arr" data-act="date-shift" data-n="1">›</button>' +
+      '<button class="when-arr" data-act="time-shift" data-n="-15">‹</button>' +
+      '<button class="when-val" data-act="pick-time">' + esc(fmtTime(C.timeHM)) + '</button>' +
+      '<button class="when-arr" data-act="time-shift" data-n="15">›</button></div>' +
+      chipRow + personRow +
+      '<div class="amt-hero"><span class="sym">₹</span><span class="n">' + pretty + '</span></div>' +
+      '<input class="note-in big" id="note-in" placeholder="' + t('addNote') + '" value="' + esc(C.note) + '">' +
+      mid +
       favHtml +
       '<input id="photo-in" type="file" accept="image/*" capture="environment" class="hidden">' +
-      '<div class="pad">' + padButtons(false) + '</div></div></div>';
+      '<div class="add-tools"><button data-act="photo" title="' + t('photo') + '">' + Ico.iconHtml('camera') + '</button>' +
+      '<button data-act="voice-add" title="' + t('speak') + '">' + Ico.iconHtml('voice') + '</button>' +
+      '<button data-act="pick-tag">' + Ico.iconHtml('tags') + (C.tag ? ' ' + esc(C.tag) : '') + '</button></div>' +
+      '<div class="pad-wrap tight"><div class="pad pad-v3">' + padButtons(false) + '</div></div></div>';
   }
 
   function renderNav() {

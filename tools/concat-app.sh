@@ -12,6 +12,8 @@ OUT="$ROOT/site/app.js"
   cat "$ROOT/tools/app-parts/04-actions.js"
   echo
   cat "$ROOT/tools/app-parts/05-v2.js"
+  echo
+  cat "$ROOT/tools/app-parts/06-v3.js"
 } > "$OUT"
 # sanity: skip-boot hook and v2 hook present
 grep -q '__JEB_SKIP_BOOT' "$OUT"

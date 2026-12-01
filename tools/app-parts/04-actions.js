@@ -112,6 +112,33 @@
         render(); break;
       case 'close-sub': C.sub = null; render(); break;
       case 'close-sheet': C.sheet = null; render(); break;
+      case 'set-acc-chip': {
+        if (C.accountId === id && String(id).indexOf('virt:') !== 0 && String(id).indexOf('loan:') !== 0) {
+          renameAccountChip(id); break;
+        }
+        C.accountId = id;
+        if (String(id).indexOf('virt:') !== 0 && String(id).indexOf('loan:') !== 0) {
+          if (C.D()) C.D().settings.lastAccountId = id;
+          C.persist();
+        }
+        if (String(id).indexOf('virt:udhaar') !== 0) C.personName = C.personName;
+        render(); break;
+      }
+      case 'add-acc-chip': formAccountQuick(); break;
+      case 'add-person-chip': addPersonChip(); break;
+      case 'set-person': C.personName = btn.getAttribute('data-name') || ''; render(); break;
+      case 'date-shift': {
+        const n = parseInt(btn.getAttribute('data-n'), 10) || 0;
+        C.dateISO = F.addDays(C.dateISO || F.istDateISO(), n);
+        render(); break;
+      }
+      case 'time-shift': {
+        C.timeHM = shiftTimeHM(C.timeHM, parseInt(btn.getAttribute('data-n'), 10) || 0);
+        render(); break;
+      }
+      case 'pick-time': openTimeSheet(); break;
+      case 'pick-date': openDateSheet(); break;
+      case 'add-custom-cat': formCustomCat(); break;
       case 'pick-account': openAccountSheet(); break;
       case 'pick-tag': openTagSheet(); break;
       case 'set-acc': C.accountId = id; if (C.D()) C.D().settings.lastAccountId = id; C.persist(); C.sheet = null; render(); break;
@@ -248,6 +275,14 @@
   }
 
   function doLock() {
+    if (C.D() && C.D().settings && C.D().settings.biometric && Store.key) {
+      C.softLock = true;
+      C.pinBuf = '';
+      C.view = 'lock';
+      render();
+      return;
+    }
+    C.softLock = false;
     Store.lock();
     C.pinBuf = '';
     C.view = 'lock';
@@ -262,6 +297,9 @@
     C.photo = null;
     C.tag = '';
     C.dateISO = F.istDateISO();
+    const nowp = F.istParts(new Date());
+    C.timeHM = nowp.hour + ':' + nowp.minute;
+    C.personName = '';
     C.accountId = (C.D().settings && C.D().settings.lastAccountId) || C.accountId || 'acc_cash';
     C.toAccountId = null;
     C.mode = (C.D().settings && C.D().settings.lastMode) || 'upi';
@@ -274,6 +312,19 @@
   function onPad(k) {
     if (k === '←' || k === '⌫') { C.padExpr = C.padExpr.slice(0, -1); render(); return; }
     if (k === '✓') { saveEntry(false); return; }
+    if (k === 'copy') {
+      const n = currentAmount();
+      const s = String(n || C.padExpr || '');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).catch(function(){});
+      showToast(t('copyAmt') === 'copyAmt' ? 'Copied' : t('copyAmt'));
+      return;
+    }
+    if (k === '+/−' || k === '+/-') {
+      if (!C.padExpr) return;
+      const n = F.evalPad(C.padExpr);
+      if (!isNaN(n)) C.padExpr = String(F.round2(-n));
+      render(); return;
+    }
     if (k === t('today') || k === t('yesterday') || k === C.dateLabel() || k === 'Today') {
       openDateSheet(); return;
     }
@@ -301,8 +352,11 @@
   async function saveEntry() {
     const amt = currentAmount();
     if (!amt) { C.haptic(30); showToast(t('typeAmount')); return; }
+    const virt = String(C.accountId || '').indexOf('virt:') === 0 || String(C.accountId || '').indexOf('loan:') === 0;
+    if (virt && !C.selectedCat) C.selectedCat = 'udhaar';
     if (C.addTab !== 'transfer' && !C.selectedCat) { C.haptic(30); showToast(t('pickCat')); return; }
     if (!C.accountId) { C.haptic(30); showToast(t('pickAcct')); return; }
+    if (virt && String(C.accountId).indexOf('virt:udhaar') === 0 && !(C.personName || '').trim()) { C.haptic(30); showToast(t('pickPerson')); return; }
     if (C.addTab === 'transfer' && (!C.toAccountId || C.toAccountId === C.accountId)) { C.haptic(30); showToast(t('sameAcct')); return; }
     const noteNow = (document.getElementById('note-in') && document.getElementById('note-in').value) || C.note;
     let photoId = null;
@@ -314,9 +368,10 @@
       accountId: C.accountId, toAccountId: C.addTab === 'transfer' ? C.toAccountId : undefined,
       categoryId: C.selectedCat || (C.addTab === 'transfer' ? 'transfer' : 'other'),
       mode: C.addTab === 'transfer' ? 'transfer' : C.mode,
-      note: noteNow, date: C.dateISO, tags: C.tag ? [C.tag] : [], photoId: photoId,
-      createdAt: new Date().toISOString()
+      note: noteNow, date: C.dateISO, time: C.timeHM || '', tags: C.tag ? [C.tag] : [], photoId: photoId,
+      person: C.personName || '', createdAt: new Date().toISOString()
     };
+    if (!applyLedger(rec)) return;
     const prev = C.editingId ? (C.D().transactions || []).find((x) => x.id === C.editingId) : null;
     if (C.editingId) C.D().transactions = C.D().transactions.map((x) => x.id === C.editingId ? rec : x);
     else C.D().transactions.push(rec);
@@ -345,6 +400,8 @@
     C.padExpr = String(x.amount);
     C.note = x.note || '';
     C.dateISO = x.date;
+    C.timeHM = x.time || C.timeHM;
+    C.personName = x.person || '';
     C.accountId = x.accountId;
     C.toAccountId = x.toAccountId;
     C.tag = (x.tags && x.tags[0]) || '';
@@ -367,6 +424,127 @@
     C.accountId = last.accountId;
     C.mode = last.mode || C.mode;
     render();
+  }
+
+
+  function shiftTimeHM(hm, minutes) {
+    const p = String(hm || '00:00').split(':');
+    let h = parseInt(p[0], 10) || 0, m = parseInt(p[1], 10) || 0;
+    let tot = (h * 60 + m + minutes) % (24 * 60);
+    if (tot < 0) tot += 24 * 60;
+    return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
+  }
+  function applyLedger(rec) {
+    const acc = rec.accountId || '';
+    if (acc === 'virt:udhaar_given' || acc === 'virt:udhaar_taken') {
+      const person = (C.personName || rec.person || '').trim();
+      if (!person) { showToast(t('pickPerson')); return false; }
+      rec.person = person;
+      rec.categoryId = rec.categoryId || (acc === 'virt:udhaar_given' ? 'udhaar' : 'udhaar');
+      upsertUdhaar(acc === 'virt:udhaar_given' ? 'given' : 'taken', person, rec);
+    } else if (acc.indexOf('loan:') === 0) {
+      const lid = acc.slice(5);
+      const ln = (C.D().loans || []).find((x) => x.id === lid);
+      if (!ln) { showToast('Loan not found'); return false; }
+      rec.person = ln.person;
+      rec.loanId = lid;
+      ln.payments = ln.payments || [];
+      if (rec.type === 'expense') {
+        ln.payments.push({ id: F.uid('p'), date: rec.date, amount: rec.amount, type: ln.kind === 'given' ? 'gave' : 'emi' });
+      } else if (rec.type === 'income') {
+        if (ln.kind === 'given') ln.payments.push({ id: F.uid('p'), date: rec.date, amount: rec.amount, type: 'repay' });
+        else ln.principal = F.round2((Number(ln.principal) || 0) + rec.amount);
+      }
+    }
+    return true;
+  }
+  function upsertUdhaar(kind, person, rec) {
+    C.D().people = C.D().people || [];
+    if (C.D().people.indexOf(person) < 0) C.D().people.push(person);
+    let ln = (C.D().loans || []).find((x) => x.kind === kind && String(x.person || '').toLowerCase() === person.toLowerCase() && !x.sample);
+    if (!ln) {
+      ln = {
+        id: F.uid('ln'), kind: kind, person: person, phone: '',
+        principal: 0, rate: 0, interestType: 'simple', tenureMonths: 1,
+        startDate: rec.date || F.istDateISO(), accountId: 'acc_cash', notes: '', payments: []
+      };
+      C.D().loans.push(ln);
+    }
+    rec.loanId = ln.id;
+    ln.payments = ln.payments || [];
+    /* given: expense = I gave more; income = they repaid me.
+       taken: income = I borrowed more; expense = I repaid them. */
+    const lending = (kind === 'given' && rec.type === 'expense') || (kind === 'taken' && rec.type === 'income');
+    if (lending) {
+      ln.principal = F.round2((Number(ln.principal) || 0) + rec.amount);
+      ln.payments.push({ id: F.uid('p'), date: rec.date, amount: rec.amount, type: 'gave' });
+    } else {
+      ln.payments.push({ id: F.uid('p'), date: rec.date, amount: rec.amount, type: 'repay' });
+    }
+  }
+  function formAccountQuick() {
+    promptForm(t('addAccount'), [
+      { id: 'name', label: t('account'), placeholder: 'HDFC / Cash / GPay' },
+      { id: 'type', label: 'Type', type: 'select', value: 'bank', options: [
+        { v: 'cash', l: t('cash') }, { v: 'savings', l: t('savings') }, { v: 'current', l: t('current') },
+        { v: 'bank', l: t('bank') }, { v: 'card', l: t('card') }, { v: 'upi', l: t('upi') }, { v: 'wallet', l: t('wallet') }
+      ] },
+      { id: 'opening', label: t('opening'), inputmode: 'decimal', value: '0' },
+      { id: 'last4', label: 'Last 4 digits', inputmode: 'numeric', value: '' }
+    ], (v) => {
+      const acc = { id: F.uid('acc'), name: v.name || 'Account', type: v.type || 'bank', currency: 'INR', opening: parseFloat(v.opening) || 0, last4: String(v.last4 || '').replace(/\D/g, '').slice(-4), bankName: '' };
+      C.D().accounts.push(acc);
+      C.accountId = acc.id;
+      C.D().settings.lastAccountId = acc.id;
+      C.persist(); render();
+    });
+  }
+  function renameAccountChip(id) {
+    const a = (C.D().accounts || []).find((x) => x.id === id);
+    if (!a) return;
+    promptForm(t('renameAcc'), [
+      { id: 'name', label: t('account'), value: a.name }
+    ], (v) => {
+      if (v.name) a.name = v.name;
+      C.persist(); render();
+    });
+  }
+  function addPersonChip() {
+    promptForm(t('addPerson'), [
+      { id: 'name', label: t('person'), placeholder: 'Ramesh' },
+      { id: 'phone', label: t('phone'), inputmode: 'tel' }
+    ], (v) => {
+      const name = (v.name || '').trim();
+      if (!name) return;
+      C.D().people = C.D().people || [];
+      if (C.D().people.indexOf(name) < 0) C.D().people.push(name);
+      C.personName = name;
+      C.persist(); render();
+    });
+  }
+  function formCustomCat() {
+    promptForm(t('categories') === 'categories' ? 'New category' : t('categories'), [
+      { id: 'en', label: 'Name', placeholder: 'Snacks' },
+      { id: 'kind', label: 'Type', type: 'select', value: C.addTab === 'income' ? 'income' : 'expense', options: [
+        { v: 'expense', l: t('expense') }, { v: 'income', l: t('incomeTab') }
+      ] }
+    ], (v) => {
+      if (!v.en) return;
+      const id = 'c_' + F.uid('c').slice(-6);
+      C.D().customCats = C.D().customCats || [];
+      C.D().customCats.push({ id: id, en: v.en, hi: v.en, kind: v.kind || 'expense', icon: 'other' });
+      C.selectedCat = id;
+      C.persist(); render();
+    });
+  }
+  function openTimeSheet() {
+    C.sheet = {
+      html: '<h3>Time</h3><div class="field"><input id="tm-pick" type="time" value="' + esc(C.timeHM || '12:00') + '"></div>' +
+        '<button class="btn-primary" id="tm-go">' + t('done') + '</button>'
+    };
+    render();
+    const g = document.getElementById('tm-go');
+    if (g) g.onclick = () => { C.timeHM = (document.getElementById('tm-pick') || {}).value || C.timeHM; C.sheet = null; render(); };
   }
 
   function openAccountSheet() {
@@ -516,7 +694,10 @@
     const a = id && (C.D().accounts || []).find((x) => x.id === id);
     promptForm(t('addAccount'), [
       { id: 'name', label: t('account'), value: a ? a.name : '' },
-      { id: 'type', label: 'Type', type: 'select', value: a ? a.type : 'bank', options: [{ v: 'cash', l: t('cash') }, { v: 'upi', l: t('upi') }, { v: 'bank', l: t('bank') }, { v: 'card', l: t('card') }] },
+      { id: 'type', label: 'Type', type: 'select', value: a ? a.type : 'bank', options: [
+        { v: 'cash', l: t('cash') }, { v: 'savings', l: t('savings') }, { v: 'current', l: t('current') },
+        { v: 'bank', l: t('bank') }, { v: 'card', l: t('card') }, { v: 'upi', l: t('upi') }, { v: 'wallet', l: t('wallet') }
+      ] },
       { id: 'currency', label: t('currencies'), type: 'select', value: a ? a.currency : 'INR', options: [{ v: 'INR', l: 'INR' }, { v: 'USD', l: 'USD' }] },
       { id: 'opening', label: t('opening'), inputmode: 'decimal', value: a ? a.opening : '0' },
       { id: 'last4', label: 'Last 4 digits', inputmode: 'numeric', value: a ? (a.last4 || '') : '' },

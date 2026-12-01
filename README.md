@@ -4,6 +4,16 @@ A private pocket ledger for your personal expenses, loans, EMIs and udhaar. Your
 
 This is a personal app, completely separate from SOBO Terminal and from Ganesh Bhandar.
 
+## What's new in version 3
+
+A new entry screen: Income / Expense / Transfer, date and time with arrows, chips for every account (cash, banks, cards, UPI/wallets), **Udhar given**, **Udhar taken** and loans, a person picker for udhaar (it goes into your udhaar ledger), a + chip to add or rename an account, a big amount, a note, scrolling categories, and a calculator keypad with a tick.
+
+Home has a month navigator with income / expense / leftover, a calendar or list view, and a filter. The + button and greeting no longer hide under the status bar or the bottom bar on tall and foldable phones.
+
+Forty-nine extra tools are listed in [FEATURES.md](FEATURES.md) and in the app under **Mine → What's new**.
+
+The usual Android file is still the **lite** build (no SMS). Install it over the old app. Your PIN and numbers stay.
+
 ## What's new in version 2
 
 Made for faster everyday use, still private, still free.
