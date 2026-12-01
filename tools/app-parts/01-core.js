@@ -38,6 +38,7 @@
   let failCount = 0;
   let loanDetailId = null;
   let loanWhatIf = null;
+  let insightPeriod = 'month';
 
   function D() { return Store.data; }
 
@@ -67,7 +68,7 @@
   function emptyVault(extra) {
     extra = extra || {};
     return {
-      meta: { created: new Date().toISOString(), updated: new Date().toISOString(), demo: !!extra.demo, v: 1 },
+      meta: { created: new Date().toISOString(), updated: new Date().toISOString(), demo: !!extra.demo, v: 2 },
       settings: {
         lang: extra.lang || 'en', theme: 'dark', name: extra.name || 'Sohit',
         lastAccountId: 'acc_cash', lastMode: 'upi', usdRate: 83,
@@ -76,7 +77,8 @@
       },
       accounts: defaultAccounts(),
       customCats: [], transactions: [], budgets: [], bills: [], loans: [],
-      cards: [], goals: [], investments: [], people: [], splits: [], tags: [], photos: {}
+      cards: [], goals: [], investments: [], people: [], splits: [], tags: [], photos: {},
+      inbox: [], netWorthHistory: [], spendAlerts: []
     };
   }
 
@@ -117,6 +119,21 @@
     ];
     v.cards = [{ id: F.uid('cd'), name: 'SAMPLE · Credit card', limit: 100000, statementDay: 17, dueDay: 6, accountId: 'acc_card', sample: true }];
     return v;
+  }
+
+  function migrateVault() {
+    const d = D();
+    if (!d) return;
+    d.meta = d.meta || {};
+    d.settings = d.settings || {};
+    const lists = ['inbox', 'netWorthHistory', 'spendAlerts', 'transactions', 'budgets', 'bills', 'loans', 'cards', 'goals', 'investments', 'people', 'splits', 'tags'];
+    lists.forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
+    d.photos = d.photos || {};
+    d.accounts = d.accounts || [];
+    d.accounts.forEach((a) => { if (!a.last4) a.last4 = ''; if (!a.bankName) a.bankName = ''; });
+    if (!d.settings.spendAlertDaily) d.settings.spendAlertDaily = 0;
+    if (d.settings.notifyInbox == null) d.settings.notifyInbox = true;
+    if ((d.meta.v || 1) < 2) d.meta.v = 2;
   }
 
   function monthKey(iso) { return (iso || F.istDateISO()).slice(0, 7); }
@@ -243,7 +260,8 @@
     get failCount() { return failCount; }, set failCount(v) { failCount = v; },
     get loanDetailId() { return loanDetailId; }, set loanDetailId(v) { loanDetailId = v; },
     get loanWhatIf() { return loanWhatIf; }, set loanWhatIf(v) { loanWhatIf = v; },
-    D, haptic, themeApply, persist, emptyVault, sampleVault,
+    get insightPeriod() { return insightPeriod; }, set insightPeriod(v) { insightPeriod = v; },
+    D, haptic, themeApply, persist, emptyVault, sampleVault, migrateVault,
     monthKey, thisMonthTx, accountBalance, monthTotals, loanOutstanding,
     udhaarTotals, upcomingEmis, upcomingBills, netWorth, helloName, greetLine,
     yesterdayISO, dateLabel, waNum

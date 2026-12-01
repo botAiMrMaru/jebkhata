@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.database.Cursor;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -30,6 +31,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Jebkhata phone app: shows the bundled site from APK assets, offline.
@@ -42,9 +44,11 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 82;
     private static final int REQ_FILE = 83;
     private static final int REQ_CAM = 84;
+    private static final int REQ_SMS = 85;
     private WebView web;
     private String pendingVoiceLang;
     private boolean voicePending;
+    private int pendingSmsDays;
     private ValueCallback<Uri[]> fileCb;
     private Uri cameraUri;
 
@@ -61,7 +65,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " JebkhataApp/1.0.0");
+        s.setUserAgentString(s.getUserAgentString() + " JebkhataApp/2.0.0");
         WebView.setWebContentsDebuggingEnabled(false);
         web.addJavascriptInterface(new JebNative(), "JebNative");
         web.setWebChromeClient(new WebChromeClient() {
@@ -178,6 +182,75 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void scanSms(final int days) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { beginSmsScan(days); }
+            });
+        }
+    }
+
+
+    private void beginSmsScan(int days) {
+        int use = days < 1 ? 60 : Math.min(days, 180);
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            pendingSmsDays = use;
+            requestPermissions(new String[] { Manifest.permission.READ_SMS }, REQ_SMS);
+            return;
+        }
+        doSmsScan(use);
+    }
+
+    private void doSmsScan(final int days) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSONArray arr = new JSONArray();
+                try {
+                    long since = System.currentTimeMillis() - ((long) days) * 24L * 60L * 60L * 1000L;
+                    android.net.Uri uri = android.net.Uri.parse("content://sms/inbox");
+                    String[] proj = new String[] { "address", "body", "date" };
+                    Cursor c = getContentResolver().query(uri, proj, "date>=?", new String[] { String.valueOf(since) }, "date DESC");
+                    if (c != null) {
+                        int iAddr = c.getColumnIndex("address");
+                        int iBody = c.getColumnIndex("body");
+                        int iDate = c.getColumnIndex("date");
+                        while (c.moveToNext() && arr.length() < 400) {
+                            String body = iBody >= 0 ? c.getString(iBody) : "";
+                            if (body == null) body = "";
+                            String low = body.toLowerCase();
+                            boolean likely = low.contains("debited") || low.contains("credited") || low.contains("rs.")
+                                || low.contains("inr") || body.contains("\u20b9") || low.contains("upi") || low.contains("imps")
+                                || low.contains("neft") || low.contains("avl") || low.contains("a/c") || low.contains("withdrawn")
+                                || low.contains("spent");
+                            if (!likely) continue;
+                            if (low.contains("otp") && !low.contains("debited") && !low.contains("credited") && !low.contains("spent")) continue;
+                            JSONObject o = new JSONObject();
+                            o.put("address", iAddr >= 0 && c.getString(iAddr) != null ? c.getString(iAddr) : "");
+                            o.put("body", body);
+                            o.put("date", iDate >= 0 ? c.getLong(iDate) : 0);
+                            arr.put(o);
+                        }
+                        c.close();
+                    }
+                    deliverSms(arr.toString(), null);
+                } catch (Exception e) {
+                    deliverSms("[]", "error");
+                }
+            }
+        }).start();
+    }
+
+    private void deliverSms(final String json, final String err) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                String js;
+                if (err != null) js = "window.__jebOnSms&&window.__jebOnSms(null," + JSONObject.quote(err) + ")";
+                else js = "window.__jebOnSms&&window.__jebOnSms(" + JSONObject.quote(json == null ? "[]" : json) + ",null)";
+                web.evaluateJavascript(js, null);
+            }
+        });
     }
 
     private void beginVoice(String lang) {
@@ -248,6 +321,11 @@ public class MainActivity extends Activity {
                 if (ok) launchRecognizer(pendingVoiceLang == null ? "hi-IN" : pendingVoiceLang);
                 else deliverVoice(null, "denied");
             }
+        }
+        if (code == REQ_SMS) {
+            boolean ok = res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) doSmsScan(pendingSmsDays > 0 ? pendingSmsDays : 60);
+            else deliverSms("[]", "denied");
         }
     }
 

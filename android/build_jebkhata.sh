@@ -38,7 +38,7 @@ fi
 
 "$BT/aapt2" compile --dir "$A/res" -o "$W/res.zip"
 "$BT/aapt2" link -o "$W/base.apk" -I "$AJ" --manifest "$A/AndroidManifest.xml" --java "$W/gen" -A "$W/assets" \
-   --min-sdk-version 24 --target-sdk-version 35 --version-code "${VERSION_CODE:-1}" --version-name "${VERSION_NAME:-1.0.0}" "$W/res.zip"
+   --min-sdk-version 24 --target-sdk-version 35 --version-code "${VERSION_CODE:-2}" --version-name "${VERSION_NAME:-2.0.0}" "$W/res.zip"
 javac -nowarn -Xlint:-options -source 1.8 -target 1.8 -bootclasspath "$AJ" -classpath "$BT/core-lambda-stubs.jar" -d "$W/classes" $(find "$A/src" "$W/gen" -name '*.java')
 "$BT/d8" --release --min-api 24 --lib "$AJ" --output "$W/dex" $(find "$W/classes" -name '*.class')
 cp "$W/base.apk" "$W/unsigned.apk"
@@ -47,4 +47,4 @@ python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DE
 "$BT/apksigner" sign --ks "$KS" --ks-pass "file:$PW" --ks-key-alias jebkhata --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$OUT" "$W/aligned.apk"
 "$BT/apksigner" verify --verbose "$OUT" && echo signature-ok
 "$BT/aapt" dump badging "$OUT" | head -16
-python3 -c "import os,shutil,sys; p=sys.argv[1]; n=os.path.getsize(p); print('apk_bytes', n); shutil.copy(p, '/workspace/jebkhata/packages/JEBKHATA-1.0.0.apk'); sys.exit(0 if n<=25*1024*1024 else 1)" "$OUT"
+python3 -c "import os,shutil,sys; p=sys.argv[1]; n=os.path.getsize(p); print('apk_bytes', n); shutil.copy(p, '/workspace/jebkhata/packages/JEBKHATA-2.0.0.apk'); sys.exit(0 if n<=25*1024*1024 else 1)" "$OUT"

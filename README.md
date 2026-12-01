@@ -4,6 +4,25 @@ A private pocket ledger for your personal expenses, loans, EMIs and udhaar. Your
 
 This is a personal app, completely separate from SOBO Terminal and from Ganesh Bhandar.
 
+## What's new in version 2
+
+Made for faster everyday use, still private, still free.
+
+**Easier home screen.** Today / this week / this month at a glance, a “needs your attention” card, one-tap buttons for things you enter often, search at the top, and swipe to edit or delete. You can undo a quick save.
+
+**Your bank accounts.** Add savings, credit cards, wallets, cash and UPI. Transfers stay on the device. Put the last 4 digits of an account so bank messages can match it.
+
+**Catch spending automatically (no paid service):**
+- On the **Android app**: allow SMS once, then tap **Read bank SMS**. The phone reads bank and UPI messages *only on the phone*, suggests the category, and waits for your one-tap “Add”. Already-added items are not repeated.
+- On **any device**: import a bank or card statement (CSV is best; Excel should be saved as CSV; PDF text is best-effort) or paste any bank SMS or email.
+
+**Gmail.** Jebkhata does not keep your mail in the cloud. In-app Gmail is ready, but it needs a one-time free Google login setup (a “client ID”) before you can tap Connect. Until then, paste a bank email or import a file. See `site/GMAIL.txt`. The Android SMS path does not need Gmail.
+
+**More tools.** Recurring bills detector, bill reminders (allow notifications if you want a banner), split/udhaar with a WhatsApp link you send yourself, EMI prepayment trial, card due dates and utilisation, savings goals, net worth over time, tags, receipt photos, monthly PDF/share, cash-flow forecast, daily spend alert, dark/light and Hindi/English, encrypted backup.
+
+If you already use version 1, install this over it. Your PIN and numbers stay. The Android app is signed with the same key so it upgrades in place.
+
+
 ## Open it on the web
 
 https://botaimrmaru.github.io/jebkhata/
@@ -17,6 +36,7 @@ The website is only the app itself. It does not store your numbers on any server
 3. Look for the gold coin icon named **Jebkhata**.
 4. On first open, pick a language, set a 4–6 digit PIN, and start with an empty khata (recommended).
 5. Allow the microphone if you want to say things like “200 petrol”.
+6. When you want bank SMS to be read automatically, allow SMS. Messages never leave the phone. Confirm each new item with one tap.
 
 The phone app works without internet. Keep a backup file in a safe place in case you change phones.
 

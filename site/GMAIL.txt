@@ -1,0 +1,18 @@
+Jebkhata Gmail (optional, one-time)
+
+Your money emails are never stored in the cloud by Jebkhata. Reading Gmail
+inside the website needs a free Google “OAuth client ID” for this site.
+
+Until that is set:
+  • On Android: allow SMS once, then tap “Read bank SMS”. Confirm with one tap.
+  • On any device: paste a bank email or import a CSV/statement (Mine → Import a statement).
+
+To enable in-app Gmail later (optional, needs a technical helper once):
+  1. In Google Cloud, create a free OAuth client of type “Web application”.
+  2. Add this site as an authorised origin and redirect:
+     https://botaimrmaru.github.io/jebkhata/
+  3. Scope needed: gmail.readonly only. No mail is sent.
+  4. In Jebkhata, open Mine → Gmail bank alerts, paste the client ID (it stays
+     only on this device), then tap Connect Gmail once to allow read-only access.
+
+The official Android and Windows apps work fully without Gmail.

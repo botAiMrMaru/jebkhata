@@ -10,3 +10,6 @@ packages/*.idsig
 *.jks
 password.txt
 packages/
+
+private-imports/
+*.log

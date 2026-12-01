@@ -5,6 +5,7 @@
 <script src="../site/store.js"></script>
 <script src="../site/icons.js"></script>
 <script src="../site/i18n.js"></script>
+<script src="../site/parsers.js"></script>
 <script>window.__JEB_SKIP_BOOT = true;</script>
 <script src="../site/app.js"></script>
 <div id="app" hidden></div>
@@ -74,6 +75,22 @@
     await JebApp.saveEntry(false);
     const added = JebStore.data.transactions.find((x) => x.note === 'HP pump');
     ok('add-expense', added && added.amount === 350 && added.categoryId === 'petrol');
+
+
+    const pSms = JebParse.parseSms('Dear Customer, Rs.500.00 is debited from your A/c XX1234 on 01-12-26 at SWIGGY. Avl Bal Rs.12,345.00.');
+    ok('parse-hdfc-amt', pSms.ok && pSms.amount === 500 && pSms.last4 === '1234' && /swiggy/i.test(pSms.merchant||''), JSON.stringify({a:pSms.amount,m:pSms.merchant,l:pSms.last4}));
+    const skipOtp = JebParse.parseSms('Your OTP is 123456 for Rs.500 transaction. Do not share');
+    ok('parse-skips-otp', !skipOtp.ok);
+    const csv = JebParse.parseCsv(['Date,Narration,Withdrawal Amt,Deposit Amt,Closing Balance','01/12/2026,UPI-SWIGGY,500.00,,12000','02/12/2026,SALARY CREDIT,,80000,92000'].join(String.fromCharCode(10)));
+    ok('parse-csv', csv.items.length===2 && csv.items[0].amount===500 && csv.items[1].amount===80000);
+
+    const v1 = JebApp.emptyVault({ name: 'Sohit', lang: 'en' });
+    v1.meta.v = 1; delete v1.inbox; delete v1.netWorthHistory;
+    JebStore.data = v1;
+    JebApp._state && JebApp.emptyVault;
+    if (window.__jebCore && window.__jebCore.migrateVault) window.__jebCore.migrateVault();
+    else if (typeof JebApp !== 'undefined' && window.__jebCore) window.__jebCore.migrateVault();
+    ok('migrate-v1-keeps-meta', JebStore.data.settings.name === 'Sohit' && Array.isArray(JebStore.data.inbox) && JebStore.data.meta.v === 2);
 
     if (document.title !== 'FAIL') document.title = 'PASS';
   } catch (e) {

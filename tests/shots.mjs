@@ -65,6 +65,23 @@ try {
     return r.result && r.result.value;
   }
 
+
+  async function closeSub() {
+    await ev(`(async()=>{
+      for (let i=0;i<6;i++){
+        const b=document.querySelector('[data-act="close-sub"]');
+        if(!b) break;
+        b.click();
+        await new Promise(r=>setTimeout(r,180));
+      }
+      return true;
+    })()`);
+  }
+  async function goNav(v) {
+    await closeSub();
+    await ev(`(async()=>{ document.querySelector('[data-act="nav"][data-v="` + v + `"]')?.click(); await new Promise(r=>setTimeout(r,350)); return true; })()`);
+  }
+
   // Wait for app boot (setup)
   await ev(`(async()=>{ for(let i=0;i<40;i++){ if(document.querySelector('[data-act]')) return true; await new Promise(r=>setTimeout(r,150)); } return false; })()`);
   await shot('01-setup-welcome.png');
@@ -128,29 +145,57 @@ try {
     await new Promise(r=>setTimeout(r,400)); return 'r'; })()`);
   await shot('08-reports.png');
 
-  await ev(`(async()=>{ document.querySelector('[data-act="open"][data-sub="loans"]')?.click();
-    // from mine we may not be there; go mine then loans
-    if(!document.querySelector('[data-act="open-loan"], .list-card')){
-      document.querySelector('[data-act="nav"][data-v="mine"]')?.click();
-      await new Promise(r=>setTimeout(r,200));
-      document.querySelector('[data-act="open"][data-sub="loans"]')?.click();
-    }
+  await goNav('mine');
+  await ev(`(async()=>{
+    document.querySelector('[data-act="open"][data-sub="loans"]')?.click();
     await new Promise(r=>setTimeout(r,400));
-    return document.body.innerText.slice(0,60);
+    return 'loans';
   })()`);
   await shot('09-loans.png');
 
+  await goNav('mine');
   await ev(`(async()=>{
-    document.querySelector('[data-act="nav"][data-v="home"]')?.click();
-    await new Promise(r=>setTimeout(r,200));
-    const u=document.querySelector('[data-act="open"][data-sub="udhaar"]');
-    if(u) u.click();
+    document.querySelector('[data-act="open"][data-sub="udhaar"]')?.click();
     await new Promise(r=>setTimeout(r,400));
-    return 'u';
+    return 'udhaar';
   })()`);
   await shot('10-udhaar.png');
 
+  await goNav('home');
+  await ev(`(async()=>{
+    document.querySelector('[data-act="open"][data-sub="inbox"]')?.click();
+    await new Promise(r=>setTimeout(r,350));
+    return 'inbox';
+  })()`);
+  await shot('11-inbox.png');
+
+  await goNav('home');
+  await ev(`(async()=>{
+    document.querySelector('[data-act="open"][data-sub="forecast"]')?.click();
+    await new Promise(r=>setTimeout(r,350));
+    return 'forecast';
+  })()`);
+  await shot('12-forecast.png');
+
+  await goNav('accounts');
+  await shot('13-accounts.png');
+
+  await goNav('mine');
+  await ev(`(async()=>{
+    document.querySelector('[data-act="open"][data-sub="gmail"]')?.click();
+    await new Promise(r=>setTimeout(r,350));
+    return 'gmail';
+  })()`);
+  await shot('14-gmail.png');
+
+  await goNav('home');
+  await shot('15-home-v2.png');
+
+  await goNav('mine');
+  await shot('16-mine-v2.png');
+
   console.log('SHOTS_OK');
+
   ws.close();
 } catch (e) {
   console.error(e);

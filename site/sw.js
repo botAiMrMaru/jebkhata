@@ -1,7 +1,7 @@
-const CACHE = 'jebkhata-v1';
+const CACHE = 'jebkhata-v2';
 const ASSETS = [
   './', './index.html', './styles.css', './finance.js', './store.js',
-  './icons.js', './i18n.js', './app.js', './manifest.webmanifest',
+  './icons.js', './i18n.js', './parsers.js', './app.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png',
   './fonts/Nunito.ttf', './fonts/Sora.ttf',
   './fonts/Hind-Regular.ttf', './fonts/Hind-Medium.ttf', './fonts/Hind-SemiBold.ttf'

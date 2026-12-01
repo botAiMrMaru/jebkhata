@@ -56,7 +56,16 @@
     if (noteIn) noteIn.addEventListener('input', () => { C.note = noteIn.value; });
     const searchIn = el.querySelector('#search-in');
     if (searchIn) {
-      searchIn.addEventListener('input', () => { C.searchQ = searchIn.value; });
+      searchIn.addEventListener('input', () => {
+        C.searchQ = searchIn.value;
+        clearTimeout(searchIn._t);
+        searchIn._t = setTimeout(() => {
+          const v = searchIn.value, s = searchIn.selectionStart;
+          render();
+          const n = document.getElementById('search-in');
+          if (n) { n.focus(); n.value = v; try { n.setSelectionRange(s, s); } catch (e) {} }
+        }, 180);
+      });
       searchIn.addEventListener('change', () => { C.searchQ = searchIn.value; render(); });
     }
     const photoIn = el.querySelector('#photo-in');
@@ -168,7 +177,9 @@
       case 'new-inv': formInv(); break;
       case 'edit-inv': formInv(id); break;
       case 'new-split': formSplit(); break;
-      default: break;
+      default:
+        if (window.__jebV2 && window.__jebV2.handle) window.__jebV2.handle(act, btn);
+        break;
     }
   }
 
@@ -206,8 +217,10 @@
       C.accountId = C.D().settings.lastAccountId || 'acc_cash';
       C.mode = C.D().settings.lastMode || 'upi';
       C.pinBuf = ''; C.failCount = 0;
+      if (C.migrateVault) C.migrateVault();
       C.view = 'main'; C.nav = 'home';
       maybeNotifyDue();
+      if (window.__jebV2 && window.__jebV2.afterUnlock) window.__jebV2.afterUnlock();
       render();
     } catch (e) {
       C.failCount += 1; C.pinBuf = ''; C.haptic(40); render();
@@ -505,10 +518,13 @@
       { id: 'name', label: t('account'), value: a ? a.name : '' },
       { id: 'type', label: 'Type', type: 'select', value: a ? a.type : 'bank', options: [{ v: 'cash', l: t('cash') }, { v: 'upi', l: t('upi') }, { v: 'bank', l: t('bank') }, { v: 'card', l: t('card') }] },
       { id: 'currency', label: t('currencies'), type: 'select', value: a ? a.currency : 'INR', options: [{ v: 'INR', l: 'INR' }, { v: 'USD', l: 'USD' }] },
-      { id: 'opening', label: t('opening'), inputmode: 'decimal', value: a ? a.opening : '0' }
+      { id: 'opening', label: t('opening'), inputmode: 'decimal', value: a ? a.opening : '0' },
+      { id: 'last4', label: 'Last 4 digits', inputmode: 'numeric', value: a ? (a.last4 || '') : '' },
+      { id: 'bankName', label: 'Bank name', value: a ? (a.bankName || '') : '' }
     ], (v) => {
-      if (a) { a.name = v.name; a.type = v.type; a.currency = v.currency; a.opening = parseFloat(v.opening) || 0; }
-      else C.D().accounts.push({ id: F.uid('acc'), name: v.name || 'Account', type: v.type, currency: v.currency, opening: parseFloat(v.opening) || 0 });
+      const last4 = String(v.last4 || '').replace(/\D/g, '').slice(-4);
+      if (a) { a.name = v.name; a.type = v.type; a.currency = v.currency; a.opening = parseFloat(v.opening) || 0; a.last4 = last4; a.bankName = v.bankName || a.bankName || ''; }
+      else C.D().accounts.push({ id: F.uid('acc'), name: v.name || 'Account', type: v.type, currency: v.currency, opening: parseFloat(v.opening) || 0, last4: last4, bankName: v.bankName || '' });
       C.persist(); render();
     });
   }
@@ -729,8 +745,11 @@
     const due = [];
     C.upcomingEmis().forEach((e) => { if (e.next && F.daysBetween(today, e.next) <= 2) due.push('EMI ' + F.inr(e.emi) + ' · ' + e.next); });
     C.upcomingBills().forEach((b) => { if (b.due && F.daysBetween(today, b.due) <= 2) due.push(b.bill.name); });
-    if (due.length && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Jebkhata', { body: due.join(', ') }); } catch (e) {}
+    if (due.length && 'Notification' in window) {
+      if (Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) {} }
+      if (Notification.permission === 'granted') {
+        try { new Notification('Jebkhata', { body: due.join(', ') }); } catch (e) {}
+      }
     }
     if (due.length && !maybeNotifyDue._did) {
       maybeNotifyDue._did = true;
@@ -785,5 +804,5 @@
     emptyVault: C.emptyVault, sampleVault: C.sampleVault, currentAmount: currentAmount, startVoice: startVoice, showToast: showToast
   };
 
-  document.addEventListener('DOMContentLoaded', boot);
+  document.addEventListener('DOMContentLoaded', function () { if (window.__JEB_SKIP_BOOT) return; boot(); });
 })();

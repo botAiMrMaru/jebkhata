@@ -55,7 +55,8 @@
     let list = (C.D().transactions || []).slice().sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
     if (q) list = list.filter((x) => (x.note || '').toLowerCase().indexOf(q) >= 0 || (x.categoryId || '').indexOf(q) >= 0 || String(x.amount).indexOf(q) >= 0);
     return '<div class="page"><div class="topbar"><h2>' + t('reportsTitle') + '</h2>' +
-      '<div><button class="icon-btn" data-act="open" data-sub="export">' + Ico.iconHtml('export') + '</button></div></div>' +
+      '<div><button class="icon-btn" data-act="open" data-sub="export">' + Ico.iconHtml('export') + '</button>' +
+      '<button class="icon-btn" data-act="do-print" title="PDF">' + Ico.iconHtml('export') + '</button></div></div>' +
       '<input class="search" id="search-in" placeholder="' + t('searchHint') + '" value="' + esc(C.searchQ) + '">' +
       '<div class="chart-card"><h3>' + t('pie') + ' · ' + F.inr(tot.spent) + '</h3>' + pieSvg(slices) +
       '<div class="legend">' + slices.slice(0, 8).map((s, i) => '<span><i style="background:' + PAL[i % PAL.length] + '"></i>' + esc(catName(s.id)) + ' ' + F.inr(s.v) + '</span>').join('') + '</div></div>' +
@@ -70,7 +71,7 @@
   function renderAccounts() {
     const rows = (C.D().accounts || []).map((a) =>
       '<button class="account" data-act="edit-acc" data-id="' + a.id + '"><div class="c">' + Ico.iconHtml('accounts') + '</div>' +
-      '<div><b>' + esc(C.lang === 'hi' && a.nameHi ? a.nameHi : a.name) + '</b><span>' + esc((a.currency || 'INR') + ' · ' + a.type) + '</span></div>' +
+      '<div><b>' + esc(C.lang === 'hi' && a.nameHi ? a.nameHi : a.name) + '</b><span>' + esc((a.currency || 'INR') + ' · ' + a.type + (a.last4 ? ' · xx' + a.last4 : '') + (a.bankName ? ' · ' + a.bankName : '')) + '</span></div>' +
       '<div class="bal">' + (a.currency === 'USD' ? F.usd(C.accountBalance(a.id)) : F.inr(C.accountBalance(a.id))) + '</div></button>'
     ).join('');
     return '<div class="page"><div class="topbar"><h2>' + t('accounts') + '</h2>' +
@@ -229,10 +230,13 @@
     return backBar(t('calendar')) + (rows || '<div class="empty">' + t('noDue') + '</div>');
   }
   function renderCards() {
-    const rows = (C.D().cards || []).map((c) =>
-      '<div class="list-card"><div class="row-between"><h4>' + esc(c.name) + (c.sample ? ' <span class="badge">' + t('demoBadge') + '</span>' : '') + '</h4><b>' + F.inr(c.limit) + '</b></div>' +
-      '<p>' + t('statementDay') + ' ' + c.statementDay + ' · ' + t('dueDay') + ' ' + c.dueDay + '</p></div>'
-    ).join('');
+    const rows = (C.D().cards || []).map((c) => {
+      const bal = C.accountBalance(c.accountId || 'acc_card');
+      const used = Math.abs(Math.min(0, bal));
+      const util = c.limit ? Math.round((used / c.limit) * 100) : 0;
+      return '<div class="list-card"><div class="row-between"><h4>' + esc(c.name) + (c.sample ? ' <span class="badge">' + t('demoBadge') + '</span>' : '') + '</h4><b>' + F.inr(c.limit) + '</b></div>' +
+      '<p>' + t('statementDay') + ' ' + c.statementDay + ' · ' + t('dueDay') + ' ' + c.dueDay + (c.limit ? ' · ' + util + '% used (' + F.inr(used) + ')' : '') + '</p></div>';
+    }).join('');
     return backBar(t('cards'), '<button class="icon-btn" data-act="new-card">+</button>') + (rows || '<div class="empty">—</div>');
   }
   function renderTags() {
@@ -253,7 +257,11 @@
       '<button class="btn-primary" data-act="change-pin">' + t('changePin') + '</button>' +
       '<div class="field" style="margin-top:16px"><label>' + t('lockedMins') + '</label>' +
       '<input id="lock-mins" inputmode="numeric" value="' + esc(C.D().settings.lockMinutes || 5) + '"></div>' +
-      '<button class="btn-ghost" data-act="save-lock-mins">' + t('save') + '</button>';
+      '<button class="btn-ghost" data-act="save-lock-mins">' + t('save') + '</button>' +
+      '<div class="field" style="margin-top:16px"><label>Daily spend alert (₹, 0 = off)</label>' +
+      '<input id="spend-alert" inputmode="decimal" value="' + esc(C.D().settings.spendAlertDaily || 0) + '"></div>' +
+      '<button class="btn-ghost" data-act="save-spend-alert">' + t('save') + '</button>' +
+      ('<button class="btn-ghost" data-act="ask-notify">Allow reminders</button>');
   }
   function renderFx() {
     return backBar(t('fx')) + '<p>' + t('usdNote') + '</p>' +
@@ -301,6 +309,7 @@
       '<div class="summary"><div class="k">' + t('netWorth') + '</div><div class="amt">' + F.inr(nw.net) + '</div>' +
       '<div class="row"><div class="pill good"><span>' + t('assets') + '</span><b>' + F.inr(nw.assets) + '</b></div>' +
       '<div class="pill bad"><span>' + t('liabilities') + '</span><b>' + F.inr(nw.liabilities) + '</b></div></div></div>' +
+      '<button class="btn-ghost" data-act="open" data-sub="timeline">Net worth over time</button>' +
       (rows || '<div class="empty">—</div>');
   }
   function renderSplit() {
