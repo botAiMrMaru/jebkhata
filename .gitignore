@@ -13,3 +13,4 @@ packages/
 
 private-imports/
 *.log
+android/work-*/

@@ -13,8 +13,8 @@ Made for faster everyday use, still private, still free.
 **Your bank accounts.** Add savings, credit cards, wallets, cash and UPI. Transfers stay on the device. Put the last 4 digits of an account so bank messages can match it.
 
 **Catch spending automatically (no paid service):**
-- On the **Android app**: allow SMS once, then tap **Read bank SMS**. The phone reads bank and UPI messages *only on the phone*, suggests the category, and waits for your one-tap “Add”. Already-added items are not repeated.
 - On **any device**: import a bank or card statement (CSV is best; Excel should be saved as CSV; PDF text is best-effort) or paste any bank SMS or email.
+- An optional Android build can also read bank SMS on the phone only. Google Play Protect may block that build, so the usual download does **not** read SMS.
 
 **Gmail.** Jebkhata does not keep your mail in the cloud. In-app Gmail is ready, but it needs a one-time free Google login setup (a “client ID”) before you can tap Connect. Until then, paste a bank email or import a file. See `site/GMAIL.txt`. The Android SMS path does not need Gmail.
 
@@ -31,12 +31,14 @@ The website is only the app itself. It does not store your numbers on any server
 
 ## Install on your Android phone
 
-1. Download [JEBKHATA.apk](https://github.com/botAiMrMaru/jebkhata/releases/latest/download/JEBKHATA.apk).
-2. Open the file. If Android warns that it is not from the Play Store, tap **More details**, then **Install anyway**.
-3. Look for the gold coin icon named **Jebkhata**.
+1. Download [JEBKHATA.apk](https://github.com/botAiMrMaru/jebkhata/releases/latest/download/JEBKHATA.apk) (this is the recommended **lite** build, also saved as [JEBKHATA-LITE.apk](https://github.com/botAiMrMaru/jebkhata/releases/latest/download/JEBKHATA-LITE.apk)). It does not read SMS, so phone security screens are much less likely to block it.
+2. Open the file. If Android warns that it is not from the Play Store, tap **More details**, then **Install anyway**. If Google Play Protect says the app is blocked, use this lite file, not the SMS file.
+3. Look for the gold coin icon named **Jebkhata**. Install it over the old app — your PIN and numbers stay.
 4. On first open, pick a language, set a 4–6 digit PIN, and start with an empty khata (recommended).
-5. Allow the microphone if you want to say things like “200 petrol”.
-6. When you want bank SMS to be read automatically, allow SMS. Messages never leave the phone. Confirm each new item with one tap.
+5. Allow the microphone if you want to say things like “200 petrol”. Allow the camera only if you want to attach a receipt photo.
+6. To add bank spending: in **Mine → Import a statement**, pick a CSV or paste a bank SMS/email, then confirm with one tap.
+
+An optional [JEBKHATA-SMS.apk](https://github.com/botAiMrMaru/jebkhata/releases/latest/download/JEBKHATA-SMS.apk) can read bank SMS on the device. Play Protect often blocks that one. Prefer the lite file above.
 
 The phone app works without internet. Keep a backup file in a safe place in case you change phones.
 

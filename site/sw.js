@@ -1,4 +1,4 @@
-const CACHE = 'jebkhata-v2';
+const CACHE = 'jebkhata-v2.0.1';
 const ASSETS = [
   './', './index.html', './styles.css', './finance.js', './store.js',
   './icons.js', './i18n.js', './parsers.js', './app.js', './manifest.webmanifest',

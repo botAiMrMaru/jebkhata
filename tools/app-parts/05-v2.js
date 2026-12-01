@@ -329,9 +329,10 @@
         '<button class="chip-lg" data-act="inbox-skip" data-id="' + row.id + '">' + t('skip') + '</button></div></div>';
     }).join('');
     return window.__jebPages.backBar(t('inboxTitle'), rows.length ? '<button class="pill-btn" data-act="inbox-accept-all">' + t('confirmAll') + '</button>' : '') +
-      '<p class="hint">' + t('scanSmsHint') + '</p>' +
-      (window.JebNative && window.JebNative.scanSms ? '<button class="btn-primary" data-act="scan-sms">' + t('scanSms') + '</button>' : '') +
-      (list || '<div class="empty">' + Ico.mascotHtml('think') + '<p>' + t('inboxEmpty') + '</p></div>') +
+      (window.JebNative && window.JebNative.scanSms
+        ? ('<p class="hint">' + t('scanSmsHint') + '</p><button class="btn-primary" data-act="scan-sms">' + t('scanSms') + '</button>')
+        : ('<p class="hint">' + t('importStmtHint') + '</p>')) +
+      (list || '<div class="empty">' + Ico.mascotHtml('think') + '<p>' + ((window.JebNative && window.JebNative.scanSms) ? t('inboxEmpty') : t('importStmtHint')) + '</p></div>') +
       '<button class="btn-ghost" data-act="open" data-sub="stmt">' + t('importStmt') + '</button>';
   }
 
